@@ -3,28 +3,40 @@
 
 #include "AssetLoader/MoiraiAssetLoader.h"
 
+#include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
+
 #include "Logging/MoiraiLogChannels.h"
 
-UMoiraiAssetLoader& UMoiraiAssetLoader::Get()
+UMoiraiAssetLoader* UMoiraiAssetLoader::Get()
 {
 	check(GEngine);
+	
+	UMoiraiAssetLoader* const AssetLoader = GEngine->GetEngineSubsystem<UMoiraiAssetLoader>();
 
-	if (UMoiraiAssetLoader* Singleton = Cast<UMoiraiAssetLoader>(GEngine->AssetManager))
-	{
-		return *Singleton;
-	}
+	ensureAlwaysMsgf(IsValid(AssetLoader), TEXT("%s: AssetLoader is invalid!"), *FString(__FUNCTION__));
 
-	UE_LOG(LogMoirai, Fatal, TEXT("Invalid AssetLoaderClassName in DefaultEngine.ini. It must be set to MoiraiAssetLoader!"));
+	return AssetLoader;
+}
 
-	// Fatal error above prevents this from being called.
-	return *NewObject<UMoiraiAssetLoader>();
+void UMoiraiAssetLoader::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+
+	AssetManager = GEngine->AssetManager;
+}
+
+void UMoiraiAssetLoader::Deinitialize()
+{
+	AssetManager.Reset();
+
+	Super::Deinitialize();
 }
 
 #pragma region AsyncAssetLoading
-FGuid UMoiraiAssetLoader::RequestLoadAssetAsync(const FSoftObjectPath& TargetToLoad, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
+FGuid UMoiraiAssetLoader::RequestLoadAssetASync(const FSoftObjectPath& TargetToLoad, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
 {
-	TSharedPtr<FStreamableHandle> Handle = StreamableManager.RequestAsyncLoad(TargetToLoad, FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
+	TSharedPtr<FStreamableHandle> Handle = AssetManager->GetStreamableManager().RequestAsyncLoad(TargetToLoad, FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
 	
 	if (!Handle.IsValid())
 	{
@@ -41,9 +53,9 @@ FGuid UMoiraiAssetLoader::RequestLoadAssetAsync(const FSoftObjectPath& TargetToL
 	return Request.GetRequestId();
 }
 
-FGuid UMoiraiAssetLoader::RequestLoadAssetAsync(const FPrimaryAssetId& AssetId, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
+FGuid UMoiraiAssetLoader::RequestLoadAssetASync(const FPrimaryAssetId& AssetId, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
 {
-	TSharedPtr<FStreamableHandle> Handle = LoadPrimaryAsset(AssetId, TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
+	TSharedPtr<FStreamableHandle> Handle = AssetManager->LoadPrimaryAsset(AssetId, TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
 
 	if (!Handle.IsValid())
 	{
@@ -60,9 +72,9 @@ FGuid UMoiraiAssetLoader::RequestLoadAssetAsync(const FPrimaryAssetId& AssetId, 
 	return Request.GetRequestId();
 }
 
-FGuid UMoiraiAssetLoader::RequestLoadAssetsAsync(TArray<FSoftObjectPath> TargetsToLoad, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
+FGuid UMoiraiAssetLoader::RequestLoadAssetsASync(TArray<FSoftObjectPath> TargetsToLoad, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
 {
-	TSharedPtr<FStreamableHandle> Handle = StreamableManager.RequestAsyncLoad(TargetsToLoad, FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
+	TSharedPtr<FStreamableHandle> Handle = AssetManager->GetStreamableManager().RequestAsyncLoad(TargetsToLoad, FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
 
 	if (!Handle.IsValid())
 	{
@@ -79,9 +91,9 @@ FGuid UMoiraiAssetLoader::RequestLoadAssetsAsync(TArray<FSoftObjectPath> Targets
 	return Request.GetRequestId();
 }
 
-FGuid UMoiraiAssetLoader::RequestLoadAssetsAsync(TArray<FPrimaryAssetId> AssetIds, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
+FGuid UMoiraiAssetLoader::RequestLoadAssetsASync(TArray<FPrimaryAssetId> AssetIds, const FLoadAssetRequestCompletedEvent& OnRequestCompletedEvent)
 {
-	TSharedPtr<FStreamableHandle> Handle = LoadPrimaryAssets(AssetIds, TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
+	TSharedPtr<FStreamableHandle> Handle = AssetManager->LoadPrimaryAssets(AssetIds, TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UMoiraiAssetLoader::HandleAssetLoaded));
 
 	if (!Handle.IsValid())
 	{

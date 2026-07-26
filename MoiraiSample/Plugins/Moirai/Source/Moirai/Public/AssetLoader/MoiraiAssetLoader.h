@@ -3,9 +3,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/AssetManager.h"
+#include "Subsystems/EngineSubsystem.h"
 
 #include "MoiraiAssetLoader.generated.h"
+
+struct FStreamableManager;
+struct FStreamableHandle;
+
+class UAssetManager;
 
 DECLARE_EVENT_TwoParams(UMoiraiAssetLoader, FLoadAssetRequestCompletedEvent, FGuid /*RequestId*/, TSharedPtr<FStreamableHandle> /*LoadedAsset*/);
 
@@ -28,13 +33,15 @@ private:
  * 
  */
 UCLASS()
-class Moirai_API UMoiraiAssetLoader : public UAssetManager
+class MOIRAI_API UMoiraiAssetLoader : public UEngineSubsystem
 {
 	GENERATED_BODY()
 	
 public:
 	// Returns the AssetLoader singleton object.
-	static UMoiraiAssetLoader& Get();
+	static UMoiraiAssetLoader* Get();
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 #pragma region AsyncAssetLoading
 public:
@@ -55,5 +62,8 @@ protected:
 	void HandleAssetLoaded();
 
 	TArray<FLoadAssetRequest> LoadRequests;
+
+private:
+	TWeakObjectPtr<UAssetManager> AssetManager;
 #pragma endregion
 };
